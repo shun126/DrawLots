@@ -7,7 +7,6 @@ class IPropertyHandle;
 namespace DrawLotsEditor
 {
 	bool ReadWeights(const TSharedRef<IPropertyHandle>& Handle, bool bObject, TArray<uint8>& Out);
-	double Probability(const TArray<uint8>& Weights, int32 Index, bool bExcludePrevious);
 	double HitProbability(const TArray<uint8>& Weights, int32 Target, int32 Draws, bool bExcludePrevious);
 }
 
