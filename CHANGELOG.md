@@ -1,6 +1,9 @@
 # Change Log - DrawLots Plug-in
 
-## [Unreleased] 1.1.0
+## [Unreleased] 1.2.0
+* Add live Details panel probability preview and exclusion analysis.
+
+## [Previous development] 1.1.0
 * Add seeded Random Stream draws and explicit history reset.
 
 ## [Previous development] -1.0.1 (1)
