@@ -176,7 +176,7 @@ void FDrawLotsCustomization::CustomizeChildren(TSharedRef<IPropertyHandle> Handl
 			]
 		];
 	}
-	Preview->AddSlot().AutoHeight().Padding(0, 6)[SNew(SDrawLotsSimulation).Property(Property).Object(bIsObject).Exclude(Exclude)];
+	Preview->AddSlot().AutoHeight().Padding(0, 6)[SNew(SDrawLotsSimulation).Property(Property).Object(bIsObject).Exclude(Exclude).PreviewCache(Cache)];
 	Builder.AddCustomRow(LOCTEXT("Preview", "Probability Preview")).WholeRowContent()[Preview];
 }
 
