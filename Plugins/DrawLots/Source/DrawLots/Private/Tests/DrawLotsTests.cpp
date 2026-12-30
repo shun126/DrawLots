@@ -37,6 +37,16 @@ bool FDrawLotsRegression::RunTest(const FString&)
 	TestEqual(TEXT("Empty table"), empty.Draw(true), INDEX_NONE);
 	empty.Odds = {0, 0};
 	TestEqual(TEXT("Zero weights"), empty.Draw(true), INDEX_NONE);
+	FDrawLotsIndex aIndex, bIndex;
+	aIndex.Odds = bIndex.Odds = {40, 20, 10};
+	FRandomStream aStream(42), bStream(42);
+	for (int32 i = 0; i < 100; ++i)
+		TestEqual(TEXT("Seed reproduces result"), aIndex.DrawFromStream(aStream, false), bIndex.DrawFromStream(bStream, false));
+	aIndex.ResetHistory();
+	bIndex.ResetHistory();
+	aStream.Reset();
+	bStream.Reset();
+	TestEqual(TEXT("Reset reproduces first draw"), aIndex.DrawFromStream(aStream, false), bIndex.DrawFromStream(bStream, false));
 	return true;
 }
 #endif

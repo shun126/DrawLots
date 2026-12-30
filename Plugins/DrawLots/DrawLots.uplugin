@@ -1,7 +1,7 @@
 {
 	"FileVersion": 3,
-	"Version": 1,
-	"VersionName": "1.0.0",
+	"Version": 2,
+	"VersionName": "1.1.0",
 	"FriendlyName": "DrawLots",
 	"Description": "Lottery that can designate winning weights",
 	"Category": "Other",
@@ -20,7 +20,8 @@
 			"Type": "Runtime",
 			"LoadingPhase": "Default",
 			"PlatformAllowList": [
-				"Win64", "Android"
+				"Win64",
+				"Android"
 			]
 		}
 	]

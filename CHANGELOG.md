@@ -1,6 +1,9 @@
 # Change Log - DrawLots Plug-in
 
-## [Unreleased] -1.0.1 (1)
+## [Unreleased] 1.1.0
+* Add seeded Random Stream draws and explicit history reset.
+
+## [Previous development] -1.0.1 (1)
 ### Changes
 * Fix cumulative weight truncation, original index mapping, and biased random range.
 ### 変更点

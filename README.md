@@ -351,3 +351,11 @@ See [LICENSE](LICENSE) for details.
 ---
 
 If this plugin helps your project, please consider starring the repository or supporting the project through Fab or [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/M4M413XDXB).
+
+
+### Reproducible draws (1.1)
+
+Use **Draw Lots Index From Stream** or **Draw Lots Object From Stream** with
+a stored lottery variable and a stored Random Stream initialized with a seed.
+Both variables are passed by reference. Reset the stream and lottery history
+together to replay a sequence. The original nodes remain available.
