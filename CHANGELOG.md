@@ -2,12 +2,13 @@
 
 ## [Unreleased] -1.0.1 (1)
 ### Changes
-*
+* Fix cumulative weight truncation, original index mapping, and biased random range.
 ### 変更点
-*
+* 累積重みの桁あふれ、連続禁止のインデックス、乱数範囲の偏りを修正。
 
 ## 20240214-v1.0.0 (0)
 ### Changes
 * Initial release version
 ### 変更点
 * 初回リリース版
+

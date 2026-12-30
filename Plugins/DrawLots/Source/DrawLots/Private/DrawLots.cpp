@@ -11,68 +11,64 @@ https://www.youtube.com/channel/UCkLXe57GpUyaOoj2ycREU1Q
 #include "PluginInformation.h"
 #include <GenericPlatform/GenericPlatformMath.h>
 
+namespace
+{
+	// Rand() supplies at least 15 bits on supported platforms. Rejection sampling
+	// avoids modulo bias and supports totals larger than RAND_MAX.
+	uint64 RandomBelow(uint64 bound)
+	{
+		const uint64 threshold = (uint64(0) - bound) % bound;
+		uint64 random;
+		do
+		{
+			random = 0;
+			for (int32 i = 0; i < 5; ++i)
+				random = (random << 15) | (uint64(FGenericPlatformMath::Rand()) & 0x7fff);
+		} while (random < threshold);
+		return random % bound;
+	}
+
+	template<typename Weight>
+	int32 DrawIndex(int32 count, Weight weight, int32 excluded)
+	{
+		uint64 total = 0;
+		for (int32 i = 0; i < count; ++i)
+			if (i != excluded)
+				total += weight(i);
+		if (total == 0)
+			return INDEX_NONE;
+
+		uint64 ticket = RandomBelow(total);
+		for (int32 i = 0; i < count; ++i)
+		{
+			if (i == excluded)
+				continue;
+			const uint64 odds = weight(i);
+			if (ticket < odds)
+				return i;
+			ticket -= odds;
+		}
+		return INDEX_NONE;
+	}
+}
+
 UObject* FDrawLotsObject::Draw(const bool consecutive) const
 {
-	TArray<FLotteryItem> items;
-	items.Reserve(LotteryItems.Num());
-
-	int32 totalWeight = 0;
-	for (int32 i = 0; i < LotteryItems.Num(); ++i)
-	{
-		if (consecutive || i != mLastLotteryNumber)
-		{
-			const auto& lotteryItem = LotteryItems[i];
-			totalWeight += lotteryItem.Odds;
-			items.Emplace(totalWeight, lotteryItem.Item);
-		}
-	}
-
-	if (totalWeight <= 0)
+	const int32 result = DrawIndex(LotteryItems.Num(),
+		[this](int32 i) { return LotteryItems[i].Odds; },
+		consecutive ? INDEX_NONE : mLastLotteryNumber);
+	if (result == INDEX_NONE)
 		return nullptr;
-
-	// MEMO: specify random numbers externally.
-	const int32 rnd = FGenericPlatformMath::Rand() % totalWeight;
-	for (int32 i = 0; i < items.Num(); ++i)
-	{
-		const auto& item = items[i];
-		if (rnd < item.Odds)
-		{
-			mLastLotteryNumber = i;
-			return item.Item;
-		}
-	}
-
-	return nullptr;
+	mLastLotteryNumber = result;
+	return LotteryItems[result].Item;
 }
 
 int32 FDrawLotsIndex::Draw(const bool consecutive) const
 {
-	TArray<int32> items;
-	items.Reserve(Odds.Num());
-
-	int32 totalWeight = 0;
-	for (int32 i = 0; i < Odds.Num(); ++i)
-	{
-		if (consecutive || i != mLastLotteryNumber)
-		{
-			totalWeight += Odds[i];
-			items.Add(totalWeight);
-		}
-	}
-
-	if (totalWeight <= 0)
-		return -1;
-
-	// MEMO: specify random numbers externally.
-	const int32 rnd = FGenericPlatformMath::Rand() % totalWeight;
-	for (int32 i = 0; i < items.Num(); ++i)
-	{
-		if (rnd < items[i])
-		{
-			mLastLotteryNumber = i;
-			return i;
-		}
-	}
-
-	return -1;
+	const int32 result = DrawIndex(Odds.Num(),
+		[this](int32 i) { return Odds[i]; },
+		consecutive ? INDEX_NONE : mLastLotteryNumber);
+	if (result != INDEX_NONE)
+		mLastLotteryNumber = result;
+	return result;
 }
