@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "UObject/SoftObjectPtr.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "Math/RandomStream.h"
 #include "DrawLotsTable.generated.h"
@@ -10,6 +11,8 @@ struct DRAWLOTS_API FDrawLotsEntry
 	GENERATED_BODY()
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="DrawLots")
 	FName Name;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="DrawLots")
+	TSoftObjectPtr<UObject> Item;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="DrawLots", meta=(ClampMin="0"))
 	int32 Weight = 1;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="DrawLots", meta=(ClampMin="0"))

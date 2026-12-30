@@ -7,7 +7,7 @@ public class DrawLotsEditor : ModuleRules
 		PCHUsage = ModuleRules.PCHUsageMode.UseExplicitOrSharedPCHs;
 		PrivateDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "DrawLots",
-			"Slate", "SlateCore", "PropertyEditor", "UnrealEd"
+			"Slate", "SlateCore", "PropertyEditor", "UnrealEd", "AssetTools"
 		});
 	}
 }

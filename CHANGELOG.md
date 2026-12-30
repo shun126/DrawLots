@@ -1,6 +1,9 @@
 # Change Log - DrawLots Plug-in
 
-## [Unreleased] 1.4.0
+## [Unreleased] 1.5.0
+* Add reusable table assets, optional soft payloads, and dedicated editor with stateful simulation.
+
+## [Previous development] 1.4.0
 * Add stateful tables, weighted shuffle bags, unique batch draws and cooldown constraints.
 
 ## [Previous development] 1.3.0
