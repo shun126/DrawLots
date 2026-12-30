@@ -1,6 +1,9 @@
 # Change Log - DrawLots Plug-in
 
-## [Unreleased] 1.3.0
+## [Unreleased] 1.4.0
+* Add stateful tables, weighted shuffle bags, unique batch draws and cooldown constraints.
+
+## [Previous development] 1.3.0
 * Add seeded simulation, streak statistics, and goal-based weight search.
 
 ## [Previous development] 1.2.0

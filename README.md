@@ -381,3 +381,22 @@ one hit. Apply closest weight searches all byte weights while holding others
 fixed. Undo uses normal UE property editing. Large synchronous jobs are capped
 to keep the editor responsive. The no-repeat probability uses the previous
 entry as a Markov state; zero means disabled.
+
+### Stateful tables (1.4)
+
+Create a DrawLotsTable variable (entries have a name, nonnegative int32 weight
+and cooldown). Pass it, a persistent DrawLotsState variable, and a persistent
+Random Stream into Draw Table. The return value is the original index or -1.
+- Weighted mode samples eligible entries by weight.
+- Shuffle Bag samples by weight without replacement until all positive-weight
+  entries have been used; then it starts a new cycle.
+- Cooldown N excludes an entry for the next N attempts, including failed attempts.
+- Exclude Previous excludes the last successful entry. If every candidate is
+  excluded, the draw fails; constraints are never bypassed. A shuffle bag may
+  stall with incompatible constraints.
+- Draw Without Replacement performs an independent weighted batch, ignoring
+  cooldown and previous-entry history; it returns at most the positive entry count.
+
+Use separate state per player, spawner or other source. Changing entry count or
+mode resets state. Explicitly reset after reordering/replacing entries, even if
+the count stays the same. Legacy byte-weight nodes continue to work.
