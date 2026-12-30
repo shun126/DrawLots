@@ -412,3 +412,36 @@ Execute Draw once with a per-source DrawLotsState and Random Stream, then reuse
 its returned index with Get Item. Draw has Blueprint execution pins because it
 advances both state and stream; Get Item is a pure lookup. Soft references are not loaded automatically. A negative
 index indicates no draw; an empty item reference can be intentional.
+
+### Dynamic probability and runtime diagnostics (1.6)
+
+Use Draw Table Detailed with the regular table/state/stream and a map from
+entry name to multiplier. Missing names use 1.0. Zero, negative or nonfinite
+multipliers disable an entry; positive weights are rounded and clamped to
+int32. The trace contains the original and adjusted weights, eligibility
+reason, cooldown, current seed, total and selected index. Keep traces in a
+game-specific history if desired, inspect them with Blueprint debugging, or
+call Log Trace to write a snapshot to the Output Log in development.
+A Force Index input is available in development builds and respects eligibility
+rules. A forced draw does not consume random numbers. In Shipping/Test builds
+the override is ignored. The trace is opt-in; existing Draw Table calls do not
+allocate per-entry diagnostics. When multipliers change, a bag cycle ends when
+all currently positive entries have been used.
+
+### Hierarchical tables (1.6)
+
+In a DrawLots Table asset, map an entry index to a child table asset in Child
+Tables. Execute Draw Hierarchy once and reuse its result. It selects a root entry,
+follows child links, and returns
+the final table/index/payload plus a trace per visited table. Maintain a
+separate DrawLotsHierarchyState per consumer. It stores independent state for
+each path, even if the same child asset is reused elsewhere. Multipliers apply
+to matching names at every level. Cycles, null children, no eligible choices,
+and depth above 32 are reported as failures. Attempts at already visited nodes
+remain consumed on failure (including stream and cooldown updates). Reset
+the hierarchy state after reordering entries or changing links. Direct Draw
+still selects only from the asset's top-level table.
+
+The dedicated asset editor's Validate Hierarchy button checks all configured
+child links, including inactive ones, for cycles, depth limits, invalid
+indices, null children and tables with no positive weight.

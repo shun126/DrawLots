@@ -35,6 +35,7 @@ private:
 	float Goal = 50;
 	DrawLotsEditor::FSimulationFeedback Feedback;
 	FReply Simulate();
+	FReply PreviewSuggestion();
 	FReply ApplySuggestion();
 	FText Suggestion() const;
 	bool CanReadWeights(int32 Steps, int64 Limit, bool bRequireTarget) const;

@@ -5,6 +5,11 @@
 #include "Modules/ModuleManager.h"
 #include "Framework/Docking/TabManager.h"
 #include "Widgets/Docking/SDockTab.h"
+#include "Widgets/Input/SButton.h"
+#include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/Text/STextBlock.h"
 
 #define LOCTEXT_NAMESPACE "DrawLotsAssetEditor"
 static const FName DrawLotsDetailsTab(TEXT("DrawLotsAssetDetails"));
@@ -44,7 +49,34 @@ void FDrawLotsAssetEditor::UnregisterTabSpawners(const TSharedRef<FTabManager>& 
 
 TSharedRef<SDockTab> FDrawLotsAssetEditor::SpawnDetails(const FSpawnTabArgs&)
 {
-	return SNew(SDockTab).Label(LOCTEXT("Table", "Lottery Table"))[Details.ToSharedRef()];
+	const TWeakObjectPtr<UDrawLotsDataAsset> WeakAsset = Asset;
+	const auto Result = MakeShared<FText>();
+	return SNew(SDockTab).Label(LOCTEXT("Table", "Lottery Table"))
+	[
+		SNew(SVerticalBox)
+		+ SVerticalBox::Slot().FillHeight(1)[Details.ToSharedRef()]
+		+ SVerticalBox::Slot().AutoHeight().Padding(4)
+		[
+			SNew(SButton).Text(LOCTEXT("Validate", "Validate hierarchy")).OnClicked_Lambda([WeakAsset, Result]()
+			{
+				if (auto* Current = WeakAsset.Get())
+				{
+					TArray<FString> Errors;
+					*Result = Current->ValidateHierarchy(Errors) ? LOCTEXT("Valid", "Hierarchy valid.")
+						: FText::FromString(FString::Join(Errors, TEXT("\n")));
+				}
+				return FReply::Handled();
+			})
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(4)
+		[
+			SNew(SBox).MaxDesiredHeight(160)
+			[
+				SNew(SScrollBox)
+				+ SScrollBox::Slot()[SNew(STextBlock).AutoWrapText(true).Text_Lambda([Result](){return *Result;})]
+			]
+		]
+	];
 }
 
 FText FDrawLotsAssetActions::GetName() const { return LOCTEXT("Asset", "DrawLots Table"); }

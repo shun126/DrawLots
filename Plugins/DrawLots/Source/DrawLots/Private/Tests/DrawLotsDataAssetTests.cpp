@@ -17,6 +17,12 @@ bool FDrawLotsAssetBlueprintFlags::RunTest(const FString&)
 	TestTrue(TEXT("Draw is Blueprint callable"), Draw->HasAnyFunctionFlags(FUNC_BlueprintCallable));
 	TestFalse(TEXT("Stateful Draw has execution pins"), Draw->HasAnyFunctionFlags(FUNC_BlueprintPure));
 	TestTrue(TEXT("Read-only GetItem remains pure"), GetItem->HasAnyFunctionFlags(FUNC_BlueprintPure));
+	const UFunction* DrawHierarchy = Class->FindFunctionByName(GET_FUNCTION_NAME_CHECKED(UDrawLotsDataAsset, DrawHierarchy));
+	if (!TestNotNull(TEXT("DrawHierarchy is reflected"), DrawHierarchy))
+		return false;
+
+	TestTrue(TEXT("DrawHierarchy is Blueprint callable"), DrawHierarchy->HasAnyFunctionFlags(FUNC_BlueprintCallable));
+	TestFalse(TEXT("Stateful DrawHierarchy has execution pins"), DrawHierarchy->HasAnyFunctionFlags(FUNC_BlueprintPure));
 	return true;
 }
 #endif
