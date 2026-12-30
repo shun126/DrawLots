@@ -359,3 +359,13 @@ Use **Draw Lots Index From Stream** or **Draw Lots Object From Stream** with
 a stored lottery variable and a stored Random Stream initialized with a seed.
 Both variables are passed by reference. Reset the stream and lottery history
 together to replay a sequence. The original nodes remain available.
+
+### Probability preview (1.2)
+
+Expand a DrawLotsIndex or DrawLotsObject property in the Unreal Editor Details
+panel. Edit the existing weights and see the percentage bars update.
+The preview checkbox shows the long-run rate with the previous entry excluded:
+for weights w and sum S, the rate is proportional to w(S-w).
+Two positive weights alternate regardless of their relative weights. With one
+positive weight and exclusion enabled, only the first draw succeeds.
+The preview checkbox does not change the runtime node's consecutive input.

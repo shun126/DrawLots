@@ -1,7 +1,7 @@
 {
 	"FileVersion": 3,
-	"Version": 2,
-	"VersionName": "1.1.0",
+	"Version": 3,
+	"VersionName": "1.2.0",
 	"FriendlyName": "DrawLots",
 	"Description": "Lottery that can designate winning weights",
 	"Category": "Other",
@@ -22,6 +22,14 @@
 			"PlatformAllowList": [
 				"Win64",
 				"Android"
+			]
+		},
+		{
+			"Name": "DrawLotsEditor",
+			"Type": "Editor",
+			"LoadingPhase": "PostEngineInit",
+			"PlatformAllowList": [
+				"Win64"
 			]
 		}
 	]
