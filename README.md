@@ -5,388 +5,92 @@
 [![GitHub release](https://img.shields.io/github/v/release/shun126/DrawLots)](https://github.com/shun126/DrawLots/releases)
 [![GitHub stars](https://img.shields.io/github/stars/shun126/DrawLots?style=social)](https://github.com/shun126/DrawLots/stargazers)
 
-**DrawLots** is a lightweight Unreal Engine plugin for weighted random selection.
+**DrawLots** brings weighted random selection to Unreal Engine Blueprints and C++. Tune loot drops in the Details panel, replay a sequence from a seed, and inspect why an entry was skipped.
 
-It lets you define lottery entries with individual weights and draw a result from Blueprint or C++.
-Use it for item drops, enemy spawn selection, random rewards, gacha-like systems, procedural events, dialogue variation, and any other game logic that needs simple weighted probability.
+[Install](#installation) · [Try the demo](#blueprint-demo) · [Table guide](#table-guide) · [Changelog](CHANGELOG.md) · [Get DrawLots on Fab](https://www.fab.com/listings/caa3b0e4-4d3d-46f2-94c5-b91b1fdfc51b)
 
----
+## Will half your players find a sword in ten chests?
 
-## Features
+With a **5%** drop chance, only **40.13%** of players will find at least one sword in ten independent tries on average. Set a **50%** goal in the editor and DrawLots suggests changing the sword weight from **5 to 7**.
 
-- Weighted random selection for Unreal Engine
-- Blueprint-friendly data structures and functions
-- Select by index or by object reference
-- Optional prevention of consecutive duplicate results
-- Returns safe fallback values when a draw cannot be performed
-- Small, focused runtime plugin
-- MIT licensed open-source project
+![The chance of at least one sword after ten chests rises from 40.13% to 50.88% when weights change from 80, 15, 5 to 80, 15, 7.](Docs/Images/SwordOdds.svg)
 
----
+*Calculated probabilities with repeats allowed. The dashed line marks the goal. The new total weight is 102, so the chance per chest is 7/102, or 6.86%.*
 
-## Why use DrawLots?
+### Try it in the Details panel
 
-Many games need weighted random selection.
+1. Create a `DrawLotsIndex` Blueprint variable and compile. In **Class Defaults**, expand the variable and set **Odds** to `[80, 15, 5]` for potion, gem and sword. The percentage bars update as you edit.
+2. Leave **Exclude previous entry** unchecked. Set **Draws** to `10000` and **Seed** to `12345`, then click **Simulate** for a baseline.
+3. Set **Entry #** to `2` (the third entry), **Within draws** to `10` and **Goal %** to `50`. Click **Find closest weight** to preview the result. DrawLots searches weights 0–255 while keeping the other two fixed.
+4. Click **Apply closest weight** and **Simulate** again with the same seed. Compare the sword’s measured frequency and longest miss streak with the previous snapshot. Use **Undo** to restore the old weight.
 
-For example:
-
-| Item | Weight |
-|------|--------|
-| Common Potion | 70 |
-| Rare Gem | 20 |
-| Legendary Sword | 1 |
-
-You could write this logic manually every time, but it quickly becomes repetitive.
-
-DrawLots provides reusable lottery data types and Blueprint-callable functions so you can define probabilities in the editor and draw results with a simple node.
-
----
-
-## Open Source and Fab Version
-
-The GitHub version and the Fab version contain the same plugin.
-
-The Fab version is provided as a convenient way to support the project.
-If DrawLots is useful for your project and you would like to support continued maintenance, purchasing it on Fab is greatly appreciated.
-
-- GitHub: source code, issues, pull requests, releases
-- Fab: same plugin, convenient installation and project support
-
----
+The simulator measures individual draws with a local stream and fresh history. The goal tool calculates the chance of **at least one hit** across several draws. In this example the formula is `1 − (1 − p)ⁿ`. With repeats excluded, the calculation accounts for the previous entry. Reduce the draw count if the editor reports a work limit.
 
 ## Installation
 
-### Option 1: Install from GitHub
+This guide covers the [1.6 source version](Plugins/DrawLots/DrawLots.uplugin). The runtime module supports Win64 and Android. The editor tools run on Win64.
 
-1. Download or clone this repository.
-2. Copy the `DrawLots` folder into your Unreal Engine project's `Plugins` directory.
+- **From source** — Copy [Plugins/DrawLots](Plugins/DrawLots) into your project's `Plugins` directory. Check that `YourProject/Plugins/DrawLots/DrawLots.uplugin` exists. Regenerate project files if needed and build your project's Editor target.
+- **From Fab** — Install [DrawLots](https://www.fab.com/listings/caa3b0e4-4d3d-46f2-94c5-b91b1fdfc51b) for your engine version. Purchasing through Fab supports development.
 
-Example:
+Enable **DrawLots** under **Edit → Plugins** and restart the editor if prompted.
 
-```txt
-YourProject/
-  Plugins/
-    DrawLots/
-      DrawLots.uplugin
-````
+## Blueprint demo
 
-3. Regenerate project files if necessary.
-4. Open your project in Unreal Engine.
-5. Enable the plugin from **Edit > Plugins** if it is not already enabled.
-6. Restart the editor.
+Open [DrawLotsDemo.uproject](DrawLotsDemo.uproject), load the **Demonstration** map from the plugin's **Maps** folder and press **Play**. Enable **Show Plugin Content** in the Content Browser if the folder is hidden. Open **Widgets → WBP_DrawLots** to follow the draw through the event graph.
 
-### Option 2: Install from Fab
+[![Unreal Editor showing the WBP_DrawLots event graph in the demo project](Docs/Images/WBP_DrawLots.png)](Docs/Images/WBP_DrawLots.png)
 
-Install the plugin from Fab and enable it in your Unreal Engine project.
+*Blueprint overview from the [original Fab demo](https://www.fab.com/listings/caa3b0e4-4d3d-46f2-94c5-b91b1fdfc51b).*
 
-Purchasing the Fab version is also a way to support the project.
+### Choose a draw
 
----
+| What you need | Blueprint setup | Result |
+| --- | --- | --- |
+| Pick from an existing array | Set `DrawLotsIndex.Odds` and call **Draw Lots Index** | Original index, or `-1` on failure |
+| Pick an object directly | Add `FLotteryItem` entries with **Odds** and **Item** to `DrawLotsObject.LotteryItems`. Call **Draw Lots Object** | Object reference, or null on failure |
+| Rotate encounters or enforce cooldowns | [Draw Table](#stateful-tables) | Index and updated state |
+| Pick several distinct rewards | [Draw Without Replacement](#stateful-tables) | A batch of unique indices |
+| Inspect a luck bonus | [Draw Table Detailed](#dynamic-probability-and-runtime-diagnostics) | Selection and eligibility trace |
+| Choose a rarity, then an item | [Draw Hierarchy](#hierarchical-tables) | Final table, index, payload and path trace |
 
-## Basic Concepts
+For the chest example, keep **Consecutive** enabled. Store the result once, check for `-1`, then use the index to select the reward. A weight of zero disables an entry.
 
-DrawLots provides two main lottery data types.
+### What changes when repeats are disabled?
 
-### FDrawLotsIndex
+Turn off **Consecutive** on the runtime node to exclude the last selected entry. The **Exclude previous entry** checkbox only changes the editor preview and simulation.
 
-Use `FDrawLotsIndex` when you only need the selected array index.
+With two positive entries, even a 99-to-1 pair alternates after the first draw. With just one positive entry, subsequent draws fail. For two or more positive entries, the long-run share of each entry is proportional to `w × (S − w)`, where `S` is total weight.
 
-This is useful when your actual data already exists elsewhere, such as an array of enemy classes, item IDs, data table rows, or custom structs.
+### Replay a sequence
 
-```txt
-Odds = [70, 20, 10]
-```
+Use **Draw Lots Index From Stream** or **Draw Lots Object From Stream**. Store both the lottery and the seeded **Random Stream** as variables passed by reference. Reset the stream and lottery history together to replay the same sequence with unchanged settings.
 
-A draw returns:
-
-```txt
-0, 1, or 2
-```
-
-The probability of each index is based on its weight.
-
-### FDrawLotsObject
-
-Use `FDrawLotsObject` when you want to assign an object directly to each lottery entry.
-
-Each entry has:
-
-* `Odds`
-* `Item`
-
-A draw returns the selected object.
-
----
-
-## Blueprint Usage
-
-### Draw by Index
-
-1. Add a variable of type `DrawLotsIndex`.
-2. Add weights to the `Odds` array.
-3. Call `DrawLotsIndex`.
-4. Use the returned index.
-
-Return value:
-
-* Returns the selected array index.
-* Returns `-1` if the draw cannot be performed.
-
-A draw cannot be performed when there are no valid entries or all weights are invalid for selection.
-
-### Draw by Object
-
-1. Add a variable of type `DrawLotsObject`.
-2. Add lottery entries.
-3. Set `Odds` for each entry.
-4. Set `Item` for each entry.
-5. Call `DrawLotsObject`.
-
-Return value:
-
-* Returns the selected object.
-* Returns `nullptr` if the draw cannot be performed.
-
----
-
-## Consecutive Duplicate Control
-
-Both draw functions have a `consecutive` option.
-
-When `consecutive` is enabled, the same result may be selected repeatedly.
-
-When `consecutive` is disabled, DrawLots tries to avoid selecting the same result twice in a row.
-
-This is useful for cases such as:
-
-* Avoiding the same enemy spawn twice in a row
-* Preventing repeated dialogue lines
-* Making random rewards feel less repetitive
-* Improving perceived randomness for players
-
----
-
-## Example Use Cases
-
-### Item Drops
-
-Use DrawLots to select reward items based on rarity.
-
-```txt
-Common Item     : 80
-Rare Item       : 15
-Legendary Item  : 5
-```
-
-### Enemy Spawns
-
-Use different weights depending on area, dungeon depth, difficulty, or game progress.
-
-```txt
-Slime       : 60
-Goblin      : 30
-Minotaur    : 10
-```
-
-### Random Events
-
-Use weighted selection to choose procedural events.
-
-```txt
-Nothing happens : 50
-Treasure room   : 20
-Enemy ambush    : 20
-Secret event    : 10
-```
-
-### Dialogue Variation
-
-Disable consecutive results to avoid playing the same line repeatedly.
-
----
-
-## C++ Usage
-
-DrawLots can also be used from C++.
+In C++, add `DrawLots` to your module dependencies and include [DrawLots.h](Plugins/DrawLots/Source/DrawLots/Public/DrawLots.h).
 
 ```cpp
-FDrawLotsIndex DrawLots;
-DrawLots.Odds = { 70, 20, 10 };
+FDrawLotsIndex Lottery;
+Lottery.Odds = { 80, 15, 5 };
+FRandomStream Stream(12345);
 
-const int32 ResultIndex = UDrawLotsBlueprint::DrawLotsIndex(DrawLots, true);
-
-if (ResultIndex >= 0)
+for (int32 Chest = 0; Chest < 10; ++Chest)
 {
-    // Use selected index
+    const int32 Index = Lottery.DrawFromStream(Stream, true);
+    if (Index != INDEX_NONE)
+    {
+        // Grant the reward at Index.
+    }
 }
 ```
 
-Object lottery example:
+## Table guide
 
-```cpp
-FDrawLotsObject DrawLots;
-
-// Add FLotteryItem entries to DrawLots.LotteryItems.
-// Each entry contains Odds and Item.
-
-UObject* ResultObject = UDrawLotsBlueprint::DrawLotsObject(DrawLots, true);
-
-if (ResultObject != nullptr)
-{
-    // Use selected object
-}
-```
-
----
-
-## API Overview
-
-### FDrawLotsIndex
-
-Weighted lottery data that returns a selected index.
-
-| Property | Description              |
-| -------- | ------------------------ |
-| `Odds`   | Array of lottery weights |
-
-### FDrawLotsObject
-
-Weighted lottery data that returns a selected object.
-
-| Property       | Description              |
-| -------------- | ------------------------ |
-| `LotteryItems` | Array of lottery entries |
-
-### FLotteryItem
-
-Lottery entry used by `FDrawLotsObject`.
-
-| Property | Description                                 |
-| -------- | ------------------------------------------- |
-| `Odds`   | Weight of this entry                        |
-| `Item`   | Object returned when this entry is selected |
-
-### Blueprint Functions
-
-| Function         | Description                                                  |
-| ---------------- | ------------------------------------------------------------ |
-| `DrawLotsIndex`  | Draws from `FDrawLotsIndex` and returns the selected index   |
-| `DrawLotsObject` | Draws from `FDrawLotsObject` and returns the selected object |
-
----
-
-## Return Values
-
-| Function         | Success         | Failure   |
-| ---------------- | --------------- | --------- |
-| `DrawLotsIndex`  | Selected index  | `-1`      |
-| `DrawLotsObject` | Selected object | `nullptr` |
-
-Always check the return value when the lottery data may be empty or invalid.
-
----
-
-## Supported Platforms
-
-The plugin is designed as a lightweight runtime plugin for Unreal Engine projects.
-
-Current platform settings are defined in `DrawLots.uplugin`.
-
----
-
-## Documentation
-
-Additional documentation may be added to the GitHub Wiki:
-
-* Usage examples
-* Blueprint screenshots
-* C++ examples
-* Advanced probability setup
-* Common patterns for game systems
-
----
-
-## Support
-
-For questions, ideas, or bug reports, please use:
-
-* GitHub Issues for bugs and feature requests
-* GitHub Discussions for general questions and support
-
-When reporting a bug, please include:
-
-* Unreal Engine version
-* Plugin version
-* Platform
-* Steps to reproduce
-* Expected result
-* Actual result
-* Screenshots or logs if available
-
----
-
-## Contributing
-
-Contributions are welcome.
-
-Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
-
-Good contribution examples:
-
-* Bug fixes
-* Documentation improvements
-* Blueprint usage examples
-* C++ usage examples
-* Test projects or sample scenes
-* Improvements that keep the plugin simple and focused
-
----
-
-## License
-
-DrawLots is released under the MIT License.
-
-See [LICENSE](LICENSE) for details.
-
----
-
-If this plugin helps your project, please consider starring the repository or supporting the project through Fab or [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/M4M413XDXB).
-
-
-### Reproducible draws (1.1)
-
-Use **Draw Lots Index From Stream** or **Draw Lots Object From Stream** with
-a stored lottery variable and a stored Random Stream initialized with a seed.
-Both variables are passed by reference. Reset the stream and lottery history
-together to replay a sequence. The original nodes remain available.
-
-### Probability preview (1.2)
-
-Expand a DrawLotsIndex or DrawLotsObject property in the Unreal Editor Details
-panel. Edit the existing weights and see the percentage bars update.
-The preview checkbox shows the long-run rate with the previous entry excluded:
-for weights w and sum S, the rate is proportional to w(S-w).
-Two positive weights alternate regardless of their relative weights. With one
-positive weight and exclusion enabled, only the first draw succeeds.
-The preview checkbox does not change the runtime node's consecutive input.
-
-### Simulation and target probability (1.3)
-
-The Details panel simulator runs the runtime draw implementation with a local seed
-and fresh history. Results include failures, per-entry empirical and theoretical
-rates, longest hit/miss runs, and draws per hit. The previous run is retained
-for comparison. Results are snapshots and do not change when weights are edited.
-Choose a zero-based entry, number of draws, and target probability of at least
-one hit. Apply closest weight searches all byte weights while holding others
-fixed. Undo uses normal UE property editing. Large synchronous jobs are capped
-to keep the editor responsive. The no-repeat probability uses the previous
-entry as a Markov state; zero means disabled.
-
-### Stateful tables (1.4)
+### Stateful tables
 
 Create a DrawLotsTable variable (entries have a name, nonnegative int32 weight
 and cooldown). Pass it, a persistent DrawLotsState variable, and a persistent
-Random Stream into Draw Table. The return value is the original index or -1.
+Random Stream into Draw Table. The return value is the original index or `-1`.
+
 - Weighted mode samples eligible entries by weight.
 - Shuffle Bag samples by weight without replacement until all positive-weight
   entries have been used; then it starts a new cycle.
@@ -401,7 +105,7 @@ Use separate state per player, spawner or other source. Changing entry count or
 mode resets state. Explicitly reset after reordering/replacing entries, even if
 the count stays the same. Legacy byte-weight nodes continue to work.
 
-### Reusable table assets (1.5)
+### Reusable table assets
 
 In the Content Browser create a DrawLots Table asset (Miscellaneous category).
 Double-click to open the dedicated table editor. Edit entries, names, weights,
@@ -413,7 +117,7 @@ its returned index with Get Item. Draw has Blueprint execution pins because it
 advances both state and stream; Get Item is a pure lookup. Soft references are not loaded automatically. A negative
 index indicates no draw; an empty item reference can be intentional.
 
-### Dynamic probability and runtime diagnostics (1.6)
+### Dynamic probability and runtime diagnostics
 
 Use Draw Table Detailed with the regular table/state/stream and a map from
 entry name to multiplier. Missing names use 1.0. Zero, negative or nonfinite
@@ -428,7 +132,7 @@ the override is ignored. The trace is opt-in; existing Draw Table calls do not
 allocate per-entry diagnostics. When multipliers change, a bag cycle ends when
 all currently positive entries have been used.
 
-### Hierarchical tables (1.6)
+### Hierarchical tables
 
 In a DrawLots Table asset, map an entry index to a child table asset in Child
 Tables. Execute Draw Hierarchy once and reuse its result. It selects a root entry,
@@ -445,3 +149,9 @@ still selects only from the asset's top-level table.
 The dedicated asset editor's Validate Hierarchy button checks all configured
 child links, including inactive ones, for cycles, depth limits, invalid
 indices, null children and tables with no positive weight.
+
+## Support and contributions
+
+[Report a bug](https://github.com/shun126/DrawLots/issues) with your engine version, plugin version, platform, reproduction steps and expected and actual results. For random sequences, include the weights and seed if available.
+
+[Ask a question](https://github.com/shun126/DrawLots/discussions) · [Contributing guide](CONTRIBUTING.md) · [Support on Ko-fi](https://ko-fi.com/M4M413XDXB) · [MIT License](LICENSE)
