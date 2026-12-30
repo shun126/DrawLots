@@ -1,7 +1,7 @@
 {
 	"FileVersion": 3,
-	"Version": 4,
-	"VersionName": "1.3.0",
+	"Version": 5,
+	"VersionName": "1.4.0",
 	"FriendlyName": "DrawLots",
 	"Description": "Lottery that can designate winning weights",
 	"Category": "Other",

@@ -7,11 +7,12 @@ https://www.youtube.com/channel/UCkLXe57GpUyaOoj2ycREU1Q
 */
 
 #include "DrawLots.h"
+#include "DrawLotsRandom.h"
 #include "BuildInformation.h"
 #include "PluginInformation.h"
 #include <GenericPlatform/GenericPlatformMath.h>
 
-namespace
+namespace DrawLotsPrivate
 {
 	// Rand() supplies at least 15 bits on supported platforms. Rejection sampling
 	// avoids modulo bias and supports totals larger than RAND_MAX.
@@ -62,7 +63,7 @@ namespace
 
 UObject* FDrawLotsObject::Draw(const bool consecutive) const
 {
-	const int32 result = DrawIndex(LotteryItems.Num(),
+	const int32 result = DrawLotsPrivate::DrawIndex(LotteryItems.Num(),
 		[this](int32 i) { return LotteryItems[i].Odds; },
 		consecutive ? INDEX_NONE : mLastLotteryNumber);
 	if (result == INDEX_NONE)
@@ -73,7 +74,7 @@ UObject* FDrawLotsObject::Draw(const bool consecutive) const
 
 int32 FDrawLotsIndex::Draw(const bool consecutive) const
 {
-	const int32 result = DrawIndex(Odds.Num(),
+	const int32 result = DrawLotsPrivate::DrawIndex(Odds.Num(),
 		[this](int32 i) { return Odds[i]; },
 		consecutive ? INDEX_NONE : mLastLotteryNumber);
 	if (result != INDEX_NONE)
@@ -83,7 +84,7 @@ int32 FDrawLotsIndex::Draw(const bool consecutive) const
 
 UObject* FDrawLotsObject::DrawFromStream(FRandomStream& stream, bool consecutive) const
 {
-	const int32 result = DrawIndex(LotteryItems.Num(),
+	const int32 result = DrawLotsPrivate::DrawIndex(LotteryItems.Num(),
 		[this](int32 i) { return LotteryItems[i].Odds; },
 		consecutive ? INDEX_NONE : mLastLotteryNumber, &stream);
 	if (result == INDEX_NONE)
@@ -94,7 +95,7 @@ UObject* FDrawLotsObject::DrawFromStream(FRandomStream& stream, bool consecutive
 
 int32 FDrawLotsIndex::DrawFromStream(FRandomStream& stream, bool consecutive) const
 {
-	const int32 result = DrawIndex(Odds.Num(), [this](int32 i) { return Odds[i]; },
+	const int32 result = DrawLotsPrivate::DrawIndex(Odds.Num(), [this](int32 i) { return Odds[i]; },
 		consecutive ? INDEX_NONE : mLastLotteryNumber, &stream);
 	if (result != INDEX_NONE)
 		mLastLotteryNumber = result;
