@@ -9,7 +9,9 @@ namespace DrawLotsEditor
 	class FProbabilityPreviewCache
 	{
 	public:
-		void Invalidate() { bDirty = true; }
+		void Invalidate() { bDirty = true; ++Revision; }
+		uint64 GetRevision() const { return Revision; }
+		const TArray<uint8>& GetWeights() const { return Weights; }
 
 		void Refresh(TFunctionRef<bool(TArray<uint8>&)> Read)
 		{
@@ -53,6 +55,7 @@ namespace DrawLotsEditor
 		TArray<double> Rates;
 		TArray<double> ExcludedRates;
 		int32 PositiveCount = 0;
+		uint64 Revision = 0;
 		bool bDirty = true;
 		bool bAvailable = false;
 	};

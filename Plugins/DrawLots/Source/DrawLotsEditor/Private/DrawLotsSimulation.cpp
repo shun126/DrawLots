@@ -1,5 +1,6 @@
 #include "DrawLotsSimulation.h"
 #include "DrawLotsProbabilityDistribution.h"
+#include "DrawLotsProbabilityPreview.h"
 #include "DrawLots.h"
 #include "PropertyHandle.h"
 #include "Widgets/Input/SButton.h"
@@ -48,8 +49,9 @@ void SDrawLotsSimulation::Construct(const FArguments& Args)
 {
 	Property = Args._Property;
 	Exclude = Args._Exclude;
+	PreviewCache = Args._PreviewCache;
 	bObject = Args._Object;
-	Report = LOCTEXT("Initial", "Run a seeded simulation. Results are snapshots.");
+	Feedback.Status = LOCTEXT("Initial", "Run a seeded simulation. Results are snapshots.");
 	ChildSlot
 	[
 		SNew(SVerticalBox)
@@ -70,8 +72,14 @@ void SDrawLotsSimulation::Construct(const FArguments& Args)
 			]
 			+ SHorizontalBox::Slot().AutoWidth()[SNew(SButton).Text(LOCTEXT("Run", "Simulate")).OnClicked(this, &SDrawLotsSimulation::Simulate)]
 		]
-		+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this](){return Report;})]
-		+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this](){return Previous;})]
+		+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this](){return Feedback.Status;})]
+		+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this](){return Feedback.Current;})]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).Text(LOCTEXT("PreviousLabel", "Previous snapshot:"))
+			.Visibility_Lambda([this]() { return Feedback.Previous.IsEmpty() ? EVisibility::Collapsed : EVisibility::Visible; })
+		]
+		+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this](){return Feedback.Previous;})]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)
 		[
 			SNew(SHorizontalBox)
@@ -109,10 +117,10 @@ void SDrawLotsSimulation::Construct(const FArguments& Args)
 FReply SDrawLotsSimulation::Simulate()
 {
 	FDrawLotsIndex Lottery;
-	if (!Property || !DrawLotsEditor::ReadWeights(Property.ToSharedRef(), bObject, Lottery.Odds) ||
+	if (!CanReadWeights(Trials, 20000000, false) || !DrawLotsEditor::ReadWeights(Property.ToSharedRef(), bObject, Lottery.Odds) ||
 		int64(Trials) * Lottery.Odds.Num() > 20000000)
 	{
-		Report = LOCTEXT("Limit", "Mixed values or simulation exceeds 20 million entry visits. Reduce draw count.");
+		Feedback.Status = LOCTEXT("Limit", "Mixed values or simulation exceeds 20 million entry visits. Reduce draw count.");
 		return FReply::Handled();
 	}
 	const bool bNoRepeat = Exclude.IsValid() && *Exclude;
@@ -135,8 +143,6 @@ FReply SDrawLotsSimulation::Simulate()
 		Last = Result;
 		MaxRun[Result] = FMath::Max(MaxRun[Result], Run);
 	}
-	if (!Report.IsEmpty())
-		Previous = FText::Format(LOCTEXT("Previous", "Previous snapshot:\n{0}"), Report);
 	const DrawLotsEditor::FProbabilityDistribution Distribution(Lottery.Odds);
 	FString Text = FString::Printf(TEXT("%d draws, seed %d, %d failed, exclude previous: %s"), Trials, Seed, Failed, bNoRepeat ? TEXT("yes") : TEXT("no"));
 	for (int32 i = 0; i < Num; ++i)
@@ -147,7 +153,7 @@ FReply SDrawLotsSimulation::Simulate()
 		Text += FString::Printf(TEXT("\n[%d] w=%d actual %.2f%% / long-run %.2f%% | hit streak %d | miss streak %d | draws/hit %s"),
 			i, Lottery.Odds[i], 100.0 * Hits[i] / Trials, Expected * 100, MaxRun[i], MaxMiss[i], *Gap);
 	}
-	Report = FText::FromString(Text);
+	Feedback.RecordSuccessfulRun(FText::FromString(Text));
 	return FReply::Handled();
 }
 
@@ -155,7 +161,7 @@ int32 SDrawLotsSimulation::FindWeight(double& Chance) const
 {
 	TArray<uint8> Weights;
 	Chance = 0;
-	if (!Property || !DrawLotsEditor::ReadWeights(Property.ToSharedRef(), bObject, Weights) ||
+	if (!CanReadWeights(Draws * 256, 2000000, true) || !DrawLotsEditor::ReadWeights(Property.ToSharedRef(), bObject, Weights) ||
 		!Weights.IsValidIndex(Target) || int64(Weights.Num()) * Draws * 256 > 2000000)
 		return INDEX_NONE;
 	const bool bNoRepeat = Exclude.IsValid() && *Exclude;
@@ -176,21 +182,44 @@ int32 SDrawLotsSimulation::FindWeight(double& Chance) const
 	return Result;
 }
 
+bool SDrawLotsSimulation::CanReadWeights(int32 Steps, int64 Limit, bool bRequireTarget) const
+{
+	if (!Property || (bRequireTarget && Target < 0))
+		return false;
+	const TSharedPtr<IPropertyHandleArray> Array = Property->AsArray();
+	uint32 Count = 0;
+	return Array && Array->GetNumElements(Count) == FPropertyAccess::Success &&
+		DrawLotsEditor::IsWithinEntryWorkLimit(Count, Steps, Limit, bRequireTarget ? Target : INDEX_NONE);
+}
+
 FText SDrawLotsSimulation::Suggestion() const
 {
-	TArray<uint8> Weights;
-	if (!Property || !DrawLotsEditor::ReadWeights(Property.ToSharedRef(), bObject, Weights) || !Weights.IsValidIndex(Target) || int64(Weights.Num()) * Draws > 20000)
+	if (!PreviewCache.IsValid())
 		return LOCTEXT("NoTarget", "Choose a valid entry index.");
 	const bool bNoRepeat = Exclude.IsValid() && *Exclude;
-	return FText::Format(LOCTEXT("Chance", "Current chance of at least one hit: {0}. Apply computes the closest integer weight (0–255), keeping other weights fixed."),
-		FText::AsPercent(DrawLotsEditor::HitProbability(Weights, Target, Draws, bNoRepeat)));
+	const DrawLotsEditor::FSuggestionInputs Inputs{PreviewCache->GetRevision(), Target, Draws, bNoRepeat};
+	return SuggestionCache.Get(Inputs, [this, bNoRepeat]()
+	{
+		// Check the count before touching any entry property handles.
+		if (!CanReadWeights(Draws, 20000, true))
+			return LOCTEXT("SuggestionLimit", "Choose a valid entry or reduce the number of draws.");
+		PreviewCache->Refresh([this](TArray<uint8>& Weights)
+		{
+			return DrawLotsEditor::ReadWeights(Property.ToSharedRef(), bObject, Weights);
+		});
+		const TArray<uint8>& Weights = PreviewCache->GetWeights();
+		if (!PreviewCache->IsAvailable() || !Weights.IsValidIndex(Target))
+			return LOCTEXT("NoValues", "Preview unavailable for mixed values.");
+		return FText::Format(LOCTEXT("Chance", "Current chance of at least one hit: {0}. Apply computes the closest integer weight (0–255), keeping other weights fixed."),
+			FText::AsPercent(DrawLotsEditor::HitProbability(Weights, Target, Draws, bNoRepeat)));
+	});
 }
 
 FReply SDrawLotsSimulation::PreviewSuggestion()
 {
 	double Chance;
 	const int32 Weight = FindWeight(Chance);
-	Report = Weight == INDEX_NONE ? LOCTEXT("NoSuggestion", "Invalid entry or search too large.")
+	Feedback.Status = Weight == INDEX_NONE ? LOCTEXT("NoSuggestion", "Invalid entry or search too large.")
 		: FText::Format(LOCTEXT("Proposed", "Suggested weight: {0}; resulting chance: {1}."),
 			FText::AsNumber(Weight), FText::AsPercent(Chance));
 	return FReply::Handled();
@@ -202,17 +231,17 @@ FReply SDrawLotsSimulation::ApplySuggestion()
 	const int32 Weight = FindWeight(Chance);
 	if (Weight == INDEX_NONE)
 	{
-		Report = LOCTEXT("SearchLimit", "Invalid entry or search exceeds work limit. Reduce draw count.");
+		Feedback.Status = LOCTEXT("SearchLimit", "Invalid entry or search exceeds work limit. Reduce draw count.");
 		return FReply::Handled();
 	}
 	TSharedPtr<IPropertyHandle> Entry = Property->AsArray()->GetElement(Target);
 	if (bObject)
 		Entry = Entry->GetChildHandle(TEXT("Odds"));
 	if (Entry && Entry->SetValue(uint8(Weight)) == FPropertyAccess::Success)
-		Report = FText::Format(LOCTEXT("Applied", "Applied weight {0}; chance {1}. Undo is available in the editor."),
+		Feedback.Status = FText::Format(LOCTEXT("Applied", "Applied weight {0}; chance {1}. Undo is available in the editor."),
 			FText::AsNumber(Weight), FText::AsPercent(Chance));
 	else
-		Report = LOCTEXT("ApplyFailed", "Unable to edit the weight.");
+		Feedback.Status = LOCTEXT("ApplyFailed", "Unable to edit the weight.");
 	return FReply::Handled();
 }
 
