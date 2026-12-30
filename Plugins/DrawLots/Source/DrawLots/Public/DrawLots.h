@@ -8,6 +8,7 @@ https://www.youtube.com/channel/UCkLXe57GpUyaOoj2ycREU1Q
 
 #pragma once
 #include <Kismet/BlueprintFunctionLibrary.h>
+#include "Math/RandomStream.h"
 #include "DrawLots.generated.h"
 
 /*
@@ -25,7 +26,7 @@ struct DRAWLOTS_API FLotteryItem
 	
 	抽選確率
 	*/
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DrawLots", meta = (ClampMin = "1"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DrawLots", meta = (ClampMin = "0"))
 	uint8 Odds = 1;
 
 	/*
@@ -73,6 +74,8 @@ struct DRAWLOTS_API FDrawLotsObject
 	抽選します
 	*/
 	UObject* Draw(const bool consecutive) const;
+	UObject* DrawFromStream(FRandomStream& stream, bool consecutive = true) const;
+	void ResetHistory() { mLastLotteryNumber = INDEX_NONE; }
 
 private:
 	mutable int32 mLastLotteryNumber = -1;
@@ -104,6 +107,8 @@ struct DRAWLOTS_API FDrawLotsIndex
 	抽選します
 	*/
 	int32 Draw(const bool consecutive) const;
+	int32 DrawFromStream(FRandomStream& stream, bool consecutive = true) const;
+	void ResetHistory() { mLastLotteryNumber = INDEX_NONE; }
 
 private:
 	mutable int32 mLastLotteryNumber = -1;
@@ -153,4 +158,20 @@ public:
 	{
 		return drawLotsIndex.Draw(consecutive);
 	}
+
+	// Both references are in/out. Keep them in variables across calls.
+	UFUNCTION(BlueprintCallable, Category = "DrawLots")
+	static int32 DrawLotsIndexFromStream(UPARAM(ref) FDrawLotsIndex& Lottery, UPARAM(ref) FRandomStream& Stream, bool consecutive = true)
+	{
+		return Lottery.DrawFromStream(Stream, consecutive);
+	}
+	UFUNCTION(BlueprintCallable, Category = "DrawLots")
+	static UObject* DrawLotsObjectFromStream(UPARAM(ref) FDrawLotsObject& Lottery, UPARAM(ref) FRandomStream& Stream, bool consecutive = true)
+	{
+		return Lottery.DrawFromStream(Stream, consecutive);
+	}
+	UFUNCTION(BlueprintCallable, Category = "DrawLots")
+	static void ResetIndexHistory(UPARAM(ref) FDrawLotsIndex& Lottery) { Lottery.ResetHistory(); }
+	UFUNCTION(BlueprintCallable, Category = "DrawLots")
+	static void ResetObjectHistory(UPARAM(ref) FDrawLotsObject& Lottery) { Lottery.ResetHistory(); }
 };

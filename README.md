@@ -351,3 +351,97 @@ See [LICENSE](LICENSE) for details.
 ---
 
 If this plugin helps your project, please consider starring the repository or supporting the project through Fab or [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/M4M413XDXB).
+
+
+### Reproducible draws (1.1)
+
+Use **Draw Lots Index From Stream** or **Draw Lots Object From Stream** with
+a stored lottery variable and a stored Random Stream initialized with a seed.
+Both variables are passed by reference. Reset the stream and lottery history
+together to replay a sequence. The original nodes remain available.
+
+### Probability preview (1.2)
+
+Expand a DrawLotsIndex or DrawLotsObject property in the Unreal Editor Details
+panel. Edit the existing weights and see the percentage bars update.
+The preview checkbox shows the long-run rate with the previous entry excluded:
+for weights w and sum S, the rate is proportional to w(S-w).
+Two positive weights alternate regardless of their relative weights. With one
+positive weight and exclusion enabled, only the first draw succeeds.
+The preview checkbox does not change the runtime node's consecutive input.
+
+### Simulation and target probability (1.3)
+
+The Details panel simulator runs the runtime draw implementation with a local seed
+and fresh history. Results include failures, per-entry empirical and theoretical
+rates, longest hit/miss runs, and draws per hit. The previous run is retained
+for comparison. Results are snapshots and do not change when weights are edited.
+Choose a zero-based entry, number of draws, and target probability of at least
+one hit. Apply closest weight searches all byte weights while holding others
+fixed. Undo uses normal UE property editing. Large synchronous jobs are capped
+to keep the editor responsive. The no-repeat probability uses the previous
+entry as a Markov state; zero means disabled.
+
+### Stateful tables (1.4)
+
+Create a DrawLotsTable variable (entries have a name, nonnegative int32 weight
+and cooldown). Pass it, a persistent DrawLotsState variable, and a persistent
+Random Stream into Draw Table. The return value is the original index or -1.
+- Weighted mode samples eligible entries by weight.
+- Shuffle Bag samples by weight without replacement until all positive-weight
+  entries have been used; then it starts a new cycle.
+- Cooldown N excludes an entry for the next N attempts, including failed attempts.
+- Exclude Previous excludes the last successful entry. If every candidate is
+  excluded, the draw fails; constraints are never bypassed. A shuffle bag may
+  stall with incompatible constraints.
+- Draw Without Replacement performs an independent weighted batch, ignoring
+  cooldown and previous-entry history; it returns at most the positive entry count.
+
+Use separate state per player, spawner or other source. Changing entry count or
+mode resets state. Explicitly reset after reordering/replacing entries, even if
+the count stays the same. Legacy byte-weight nodes continue to work.
+
+### Reusable table assets (1.5)
+
+In the Content Browser create a DrawLots Table asset (Miscellaneous category).
+Double-click to open the dedicated table editor. Edit entries, names, weights,
+optional soft object references and constraints, then run a seeded preview.
+The preview uses Draw Table with fresh state and reports failed results as well
+as measured frequencies. Save the asset and reference it in Blueprint.
+Execute Draw once with a per-source DrawLotsState and Random Stream, then reuse
+its returned index with Get Item. Draw has Blueprint execution pins because it
+advances both state and stream; Get Item is a pure lookup. Soft references are not loaded automatically. A negative
+index indicates no draw; an empty item reference can be intentional.
+
+### Dynamic probability and runtime diagnostics (1.6)
+
+Use Draw Table Detailed with the regular table/state/stream and a map from
+entry name to multiplier. Missing names use 1.0. Zero, negative or nonfinite
+multipliers disable an entry; positive weights are rounded and clamped to
+int32. The trace contains the original and adjusted weights, eligibility
+reason, cooldown, current seed, total and selected index. Keep traces in a
+game-specific history if desired, inspect them with Blueprint debugging, or
+call Log Trace to write a snapshot to the Output Log in development.
+A Force Index input is available in development builds and respects eligibility
+rules. A forced draw does not consume random numbers. In Shipping/Test builds
+the override is ignored. The trace is opt-in; existing Draw Table calls do not
+allocate per-entry diagnostics. When multipliers change, a bag cycle ends when
+all currently positive entries have been used.
+
+### Hierarchical tables (1.6)
+
+In a DrawLots Table asset, map an entry index to a child table asset in Child
+Tables. Execute Draw Hierarchy once and reuse its result. It selects a root entry,
+follows child links, and returns
+the final table/index/payload plus a trace per visited table. Maintain a
+separate DrawLotsHierarchyState per consumer. It stores independent state for
+each path, even if the same child asset is reused elsewhere. Multipliers apply
+to matching names at every level. Cycles, null children, no eligible choices,
+and depth above 32 are reported as failures. Attempts at already visited nodes
+remain consumed on failure (including stream and cooldown updates). Reset
+the hierarchy state after reordering entries or changing links. Direct Draw
+still selects only from the asset's top-level table.
+
+The dedicated asset editor's Validate Hierarchy button checks all configured
+child links, including inactive ones, for cycles, depth limits, invalid
+indices, null children and tables with no positive weight.
