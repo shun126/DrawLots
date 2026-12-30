@@ -408,8 +408,9 @@ Double-click to open the dedicated table editor. Edit entries, names, weights,
 optional soft object references and constraints, then run a seeded preview.
 The preview uses Draw Table with fresh state and reports failed results as well
 as measured frequencies. Save the asset and reference it in Blueprint.
-Call Draw with a per-source DrawLotsState and Random Stream, then Get Item with
-the returned index. Soft references are not loaded automatically. A negative
+Execute Draw once with a per-source DrawLotsState and Random Stream, then reuse
+its returned index with Get Item. Draw has Blueprint execution pins because it
+advances both state and stream; Get Item is a pure lookup. Soft references are not loaded automatically. A negative
 index indicates no draw; an empty item reference can be intentional.
 
 ### Dynamic probability and runtime diagnostics (1.6)
@@ -430,7 +431,8 @@ all currently positive entries have been used.
 ### Hierarchical tables (1.6)
 
 In a DrawLots Table asset, map an entry index to a child table asset in Child
-Tables. Draw Hierarchy selects a root entry, follows child links, and returns
+Tables. Execute Draw Hierarchy once and reuse its result. It selects a root entry,
+follows child links, and returns
 the final table/index/payload plus a trace per visited table. Maintain a
 separate DrawLotsHierarchyState per consumer. It stores independent state for
 each path, even if the same child asset is reused elsewhere. Multipliers apply

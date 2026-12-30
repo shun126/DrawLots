@@ -45,7 +45,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="DrawLots")
 	TMap<int32, TObjectPtr<UDrawLotsDataAsset>> ChildTables;
 
-	UFUNCTION(BlueprintCallable, Category="DrawLots|Hierarchy")
+	// Traversal advances the state and stream, so Blueprint must execute it explicitly.
+	UFUNCTION(BlueprintCallable, BlueprintPure=false, Category="DrawLots|Hierarchy")
 	bool DrawHierarchy(UPARAM(ref) FDrawLotsHierarchyState& State,
 		UPARAM(ref) FRandomStream& Stream, const TMap<FName, float>& WeightMultipliers,
 		FDrawLotsHierarchyResult& Result) const;
@@ -62,7 +63,8 @@ public:
 	}
 
 	// Keep State and Stream external and distinct for each source.
-	UFUNCTION(BlueprintCallable, Category="DrawLots")
+	// The asset is read-only, but the caller-owned state and stream are mutated.
+	UFUNCTION(BlueprintCallable, BlueprintPure=false, Category="DrawLots")
 	int32 Draw(UPARAM(ref) FDrawLotsState& State, UPARAM(ref) FRandomStream& Stream) const
 	{
 		return UDrawLotsTableLibrary::DrawTable(Table, State, Stream);
