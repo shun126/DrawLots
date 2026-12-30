@@ -1,4 +1,5 @@
 #include "DrawLotsCustomization.h"
+#include "DrawLotsProbabilityPreview.h"
 #include "DetailWidgetRow.h"
 #include "IDetailChildrenBuilder.h"
 #include "IPropertyUtilities.h"
@@ -83,13 +84,46 @@ void FDrawLotsCustomization::CustomizeChildren(TSharedRef<IPropertyHandle> Handl
 	uint32 Count = 0;
 	if (!ArrayAccess || ArrayAccess->GetNumElements(Count) != FPropertyAccess::Success)
 		return;
-	TWeakPtr<IPropertyUtilities> WeakUtilities = Utils.GetPropertyUtilities();
-	ArrayAccess->SetOnNumElementsChanged(FSimpleDelegate::CreateLambda([WeakUtilities]()
+	const auto Cache = MakeShared<DrawLotsEditor::FProbabilityPreviewCache>();
+	const TWeakPtr<DrawLotsEditor::FProbabilityPreviewCache> WeakCache = Cache;
+	const FSimpleDelegate Invalidate = FSimpleDelegate::CreateLambda([WeakCache]()
 	{
+		if (auto Pinned = WeakCache.Pin())
+			Pinned->Invalidate();
+	});
+
+	// Whole-value edits, child edits and array mutations all invalidate the same snapshot.
+	Handle->SetOnPropertyValueChanged(Invalidate);
+	Property->SetOnPropertyValueChanged(Invalidate);
+	Property->SetOnChildPropertyValueChanged(Invalidate);
+	TWeakPtr<IPropertyUtilities> WeakUtilities = Utils.GetPropertyUtilities();
+	ArrayAccess->SetOnNumElementsChanged(FSimpleDelegate::CreateLambda([Invalidate, WeakUtilities]()
+	{
+		Invalidate.ExecuteIfBound();
 		if (auto Utilities = WeakUtilities.Pin())
 			Utilities->RequestRefresh();
 	}));
 
+	// Subscribe to the actual weight leaves too, including nested object entry weights.
+	for (uint32 i = 0; i < Count; ++i)
+	{
+		TSharedPtr<IPropertyHandle> Weight = ArrayAccess->GetElement(i);
+		if (bIsObject)
+			Weight = Weight->GetChildHandle(TEXT("Odds"));
+		if (Weight)
+			Weight->SetOnPropertyValueChanged(Invalidate);
+	}
+
+	const auto GetCache = [Cache, Property, bIsObject]() -> const DrawLotsEditor::FProbabilityPreviewCache&
+	{
+		Cache->Refresh([&](TArray<uint8>& Weights)
+		{
+			return DrawLotsEditor::ReadWeights(Property, bIsObject, Weights);
+		});
+		return *Cache;
+	};
+
+	// Both distributions are cached, so switching the checkbox needs no reread.
 	const auto Exclude = MakeShared<bool>(false);
 	const TSharedRef<SVerticalBox> Preview = SNew(SVerticalBox);
 	Preview->AddSlot().AutoHeight().Padding(0, 2)
@@ -102,14 +136,12 @@ void FDrawLotsCustomization::CustomizeChildren(TSharedRef<IPropertyHandle> Handl
 	];
 	Preview->AddSlot().AutoHeight().Padding(0, 2)
 	[
-		SNew(STextBlock).Text_Lambda([Property, bIsObject, Exclude]()
+		SNew(STextBlock).Text_Lambda([GetCache, Exclude]()
 		{
-			TArray<uint8> Weights;
-			if (!DrawLotsEditor::ReadWeights(Property, bIsObject, Weights))
+			const auto& Snapshot = GetCache();
+			if (!Snapshot.IsAvailable())
 				return LOCTEXT("Unavailable", "Preview unavailable for mixed values.");
-			int32 Positive = 0;
-			for (auto Weight : Weights)
-				Positive += Weight > 0 ? 1 : 0;
+			const int32 Positive = Snapshot.GetPositiveCount();
 			if (Positive == 0)
 				return LOCTEXT("Empty", "No positive weights: draw fails.");
 			if (*Exclude && Positive == 1)
@@ -121,11 +153,9 @@ void FDrawLotsCustomization::CustomizeChildren(TSharedRef<IPropertyHandle> Handl
 	];
 	for (uint32 i = 0; i < Count; ++i)
 	{
-		auto Rate = [Property, bIsObject, Exclude, i]()
+		auto Rate = [GetCache, Exclude, i]()
 		{
-			TArray<uint8> Weights;
-			return DrawLotsEditor::ReadWeights(Property, bIsObject, Weights)
-				? DrawLotsEditor::Probability(Weights, i, *Exclude) : 0.0;
+			return GetCache().GetRate(i, *Exclude);
 		};
 		Preview->AddSlot().AutoHeight().Padding(0, 2)
 		[
