@@ -1,6 +1,9 @@
 # Change Log - DrawLots Plug-in
 
-## [Unreleased] 1.2.0
+## [Unreleased] 1.3.0
+* Add seeded simulation, streak statistics, and goal-based weight search.
+
+## [Previous development] 1.2.0
 * Add live Details panel probability preview and exclusion analysis.
 
 ## [Previous development] 1.1.0

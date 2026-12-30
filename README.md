@@ -369,3 +369,15 @@ for weights w and sum S, the rate is proportional to w(S-w).
 Two positive weights alternate regardless of their relative weights. With one
 positive weight and exclusion enabled, only the first draw succeeds.
 The preview checkbox does not change the runtime node's consecutive input.
+
+### Simulation and target probability (1.3)
+
+The Details panel simulator runs the runtime draw implementation with a local seed
+and fresh history. Results include failures, per-entry empirical and theoretical
+rates, longest hit/miss runs, and draws per hit. The previous run is retained
+for comparison. Results are snapshots and do not change when weights are edited.
+Choose a zero-based entry, number of draws, and target probability of at least
+one hit. Apply closest weight searches all byte weights while holding others
+fixed. Undo uses normal UE property editing. Large synchronous jobs are capped
+to keep the editor responsive. The no-repeat probability uses the previous
+entry as a Markov state; zero means disabled.

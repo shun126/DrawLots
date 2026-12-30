@@ -1,4 +1,5 @@
 #include "DrawLotsCustomization.h"
+#include "DrawLotsSimulation.h"
 #include "DrawLotsProbabilityPreview.h"
 #include "DetailWidgetRow.h"
 #include "IDetailChildrenBuilder.h"
@@ -32,21 +33,6 @@ namespace DrawLotsEditor
 			Out.Add(Weight);
 		}
 		return true;
-	}
-
-	double Probability(const TArray<uint8>& Weights, int32 Index, bool bExcludePrevious)
-	{
-		int64 Total = 0;
-		for (uint8 Weight : Weights)
-			Total += Weight;
-		if (!Weights.IsValidIndex(Index) || Total == 0)
-			return 0;
-		if (!bExcludePrevious)
-			return double(Weights[Index]) / Total;
-		double Mass = 0;
-		for (uint8 Weight : Weights)
-			Mass += double(Weight) * (Total - Weight);
-		return Mass > 0 ? double(Weights[Index]) * (Total - Weights[Index]) / Mass : 0;
 	}
 }
 
@@ -190,6 +176,7 @@ void FDrawLotsCustomization::CustomizeChildren(TSharedRef<IPropertyHandle> Handl
 			]
 		];
 	}
+	Preview->AddSlot().AutoHeight().Padding(0, 6)[SNew(SDrawLotsSimulation).Property(Property).Object(bIsObject).Exclude(Exclude).PreviewCache(Cache)];
 	Builder.AddCustomRow(LOCTEXT("Preview", "Probability Preview")).WholeRowContent()[Preview];
 }
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "CoreMinimal.h"
+#include "DrawLotsProbabilityDistribution.h"
 #include "Templates/Function.h"
 
 namespace DrawLotsEditor
@@ -9,7 +9,9 @@ namespace DrawLotsEditor
 	class FProbabilityPreviewCache
 	{
 	public:
-		void Invalidate() { bDirty = true; }
+		void Invalidate() { bDirty = true; ++Revision; }
+		uint64 GetRevision() const { return Revision; }
+		const TArray<uint8>& GetWeights() const { return Weights; }
 
 		void Refresh(TFunctionRef<bool(TArray<uint8>&)> Read)
 		{
@@ -27,24 +29,15 @@ namespace DrawLotsEditor
 				return;
 			}
 
-			int64 Total = 0;
-			for (uint8 Weight : Weights)
-			{
-				Total += Weight;
-				PositiveCount += Weight > 0 ? 1 : 0;
-			}
-
-			// For the no-repeat Markov chain, the stationary mass is w * (S - w).
-			double Mass = 0;
-			for (uint8 Weight : Weights)
-				Mass += double(Weight) * (Total - Weight);
+			const FProbabilityDistribution Distribution(Weights);
+			PositiveCount = Distribution.GetPositiveCount();
 
 			Rates.Reserve(Weights.Num());
 			ExcludedRates.Reserve(Weights.Num());
 			for (uint8 Weight : Weights)
 			{
-				Rates.Add(Total > 0 ? double(Weight) / Total : 0.0);
-				ExcludedRates.Add(Mass > 0 ? double(Weight) * (Total - Weight) / Mass : 0.0);
+				Rates.Add(Distribution.GetRate(Weight, false));
+				ExcludedRates.Add(Distribution.GetRate(Weight, true));
 			}
 		}
 
@@ -62,6 +55,7 @@ namespace DrawLotsEditor
 		TArray<double> Rates;
 		TArray<double> ExcludedRates;
 		int32 PositiveCount = 0;
+		uint64 Revision = 0;
 		bool bDirty = true;
 		bool bAvailable = false;
 	};
