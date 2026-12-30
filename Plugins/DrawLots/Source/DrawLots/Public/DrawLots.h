@@ -26,7 +26,7 @@ struct DRAWLOTS_API FLotteryItem
 	
 	抽選確率
 	*/
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DrawLots", meta = (ClampMin = "1"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DrawLots", meta = (ClampMin = "0"))
 	uint8 Odds = 1;
 
 	/*
