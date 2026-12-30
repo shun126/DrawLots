@@ -1,4 +1,5 @@
 #include "DrawLotsSimulation.h"
+#include "DrawLotsProbabilityDistribution.h"
 #include "DrawLots.h"
 #include "PropertyHandle.h"
 #include "Widgets/Input/SButton.h"
@@ -136,11 +137,12 @@ FReply SDrawLotsSimulation::Simulate()
 	}
 	if (!Report.IsEmpty())
 		Previous = FText::Format(LOCTEXT("Previous", "Previous snapshot:\n{0}"), Report);
+	const DrawLotsEditor::FProbabilityDistribution Distribution(Lottery.Odds);
 	FString Text = FString::Printf(TEXT("%d draws, seed %d, %d failed, exclude previous: %s"), Trials, Seed, Failed, bNoRepeat ? TEXT("yes") : TEXT("no"));
 	for (int32 i = 0; i < Num; ++i)
 	{
 		MaxMiss[i] = FMath::Max(MaxMiss[i], Trials - LastHit[i] - 1);
-		const double Expected = DrawLotsEditor::Probability(Lottery.Odds, i, bNoRepeat);
+		const double Expected = Distribution.GetRate(Lottery.Odds[i], bNoRepeat);
 		const FString Gap = Hits[i] ? FString::Printf(TEXT("%.2f"), double(Trials) / Hits[i]) : TEXT("n/a");
 		Text += FString::Printf(TEXT("\n[%d] w=%d actual %.2f%% / long-run %.2f%% | hit streak %d | miss streak %d | draws/hit %s"),
 			i, Lottery.Odds[i], 100.0 * Hits[i] / Trials, Expected * 100, MaxRun[i], MaxMiss[i], *Gap);

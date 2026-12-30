@@ -34,21 +34,6 @@ namespace DrawLotsEditor
 		}
 		return true;
 	}
-
-	double Probability(const TArray<uint8>& Weights, int32 Index, bool bExcludePrevious)
-	{
-		int64 Total = 0;
-		for (uint8 Weight : Weights)
-			Total += Weight;
-		if (!Weights.IsValidIndex(Index) || Total == 0)
-			return 0;
-		if (!bExcludePrevious)
-			return double(Weights[Index]) / Total;
-		double Mass = 0;
-		for (uint8 Weight : Weights)
-			Mass += double(Weight) * (Total - Weight);
-		return Mass > 0 ? double(Weights[Index]) * (Total - Weights[Index]) / Mass : 0;
-	}
 }
 
 TSharedRef<IPropertyTypeCustomization> FDrawLotsCustomization::MakeIndex()
