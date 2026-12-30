@@ -18,7 +18,8 @@ public:
 	}
 
 	// Keep State and Stream external and distinct for each source.
-	UFUNCTION(BlueprintCallable, Category="DrawLots")
+	// The asset is read-only, but the caller-owned state and stream are mutated.
+	UFUNCTION(BlueprintCallable, BlueprintPure=false, Category="DrawLots")
 	int32 Draw(UPARAM(ref) FDrawLotsState& State, UPARAM(ref) FRandomStream& Stream) const
 	{
 		return UDrawLotsTableLibrary::DrawTable(Table, State, Stream);

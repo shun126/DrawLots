@@ -408,6 +408,7 @@ Double-click to open the dedicated table editor. Edit entries, names, weights,
 optional soft object references and constraints, then run a seeded preview.
 The preview uses Draw Table with fresh state and reports failed results as well
 as measured frequencies. Save the asset and reference it in Blueprint.
-Call Draw with a per-source DrawLotsState and Random Stream, then Get Item with
-the returned index. Soft references are not loaded automatically. A negative
+Execute Draw once with a per-source DrawLotsState and Random Stream, then reuse
+its returned index with Get Item. Draw has Blueprint execution pins because it
+advances both state and stream; Get Item is a pure lookup. Soft references are not loaded automatically. A negative
 index indicates no draw; an empty item reference can be intentional.
