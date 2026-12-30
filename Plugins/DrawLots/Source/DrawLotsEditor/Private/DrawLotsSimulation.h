@@ -32,6 +32,7 @@ private:
 	FText Report;
 	FText Previous;
 	FReply Simulate();
+	FReply PreviewSuggestion();
 	FReply ApplySuggestion();
 	FText Suggestion() const;
 	int32 FindWeight(double& Chance) const;

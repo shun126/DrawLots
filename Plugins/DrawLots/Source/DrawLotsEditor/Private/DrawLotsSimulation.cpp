@@ -95,7 +95,11 @@ void SDrawLotsSimulation::Construct(const FArguments& Args)
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 2)
 		[
-			SNew(SButton).Text(LOCTEXT("Apply", "Apply closest weight")).OnClicked(this, &SDrawLotsSimulation::ApplySuggestion)
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().Padding(0,0,4,0)
+			[SNew(SButton).Text(LOCTEXT("PreviewWeight", "Find closest weight")).OnClicked(this, &SDrawLotsSimulation::PreviewSuggestion)]
+			+ SHorizontalBox::Slot().AutoWidth()
+			[SNew(SButton).Text(LOCTEXT("Apply", "Apply closest weight")).OnClicked(this, &SDrawLotsSimulation::ApplySuggestion)]
 		]
 		+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).AutoWrapText(true).Text(this, &SDrawLotsSimulation::Suggestion)]
 	];
@@ -178,6 +182,16 @@ FText SDrawLotsSimulation::Suggestion() const
 	const bool bNoRepeat = Exclude.IsValid() && *Exclude;
 	return FText::Format(LOCTEXT("Chance", "Current chance of at least one hit: {0}. Apply computes the closest integer weight (0–255), keeping other weights fixed."),
 		FText::AsPercent(DrawLotsEditor::HitProbability(Weights, Target, Draws, bNoRepeat)));
+}
+
+FReply SDrawLotsSimulation::PreviewSuggestion()
+{
+	double Chance;
+	const int32 Weight = FindWeight(Chance);
+	Report = Weight == INDEX_NONE ? LOCTEXT("NoSuggestion", "Invalid entry or search too large.")
+		: FText::Format(LOCTEXT("Proposed", "Suggested weight: {0}; resulting chance: {1}."),
+			FText::AsNumber(Weight), FText::AsPercent(Chance));
+	return FReply::Handled();
 }
 
 FReply SDrawLotsSimulation::ApplySuggestion()

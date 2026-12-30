@@ -56,6 +56,52 @@ struct DRAWLOTS_API FDrawLotsState
 	void Reset() { *this = FDrawLotsState(); }
 };
 
+UENUM(BlueprintType)
+enum class EDrawLotsExclusion : uint8
+{
+	Eligible,
+	ZeroWeight,
+	Cooldown,
+	AlreadyInBag,
+	PreviousEntry
+};
+
+USTRUCT(BlueprintType)
+struct DRAWLOTS_API FDrawLotsTraceEntry
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category="DrawLots")
+	FName Name;
+	UPROPERTY(BlueprintReadOnly, Category="DrawLots")
+	int32 BaseWeight = 0;
+	UPROPERTY(BlueprintReadOnly, Category="DrawLots")
+	int32 AdjustedWeight = 0;
+	UPROPERTY(BlueprintReadOnly, Category="DrawLots")
+	int32 RemainingCooldown = 0;
+	UPROPERTY(BlueprintReadOnly, Category="DrawLots")
+	EDrawLotsExclusion Exclusion = EDrawLotsExclusion::ZeroWeight;
+};
+
+USTRUCT(BlueprintType)
+struct DRAWLOTS_API FDrawLotsTrace
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category="DrawLots")
+	FString TablePath;
+	UPROPERTY(BlueprintReadOnly, Category="DrawLots")
+	TArray<FDrawLotsTraceEntry> Entries;
+	UPROPERTY(BlueprintReadOnly, Category="DrawLots")
+	int32 SelectedIndex = INDEX_NONE;
+	UPROPERTY(BlueprintReadOnly, Category="DrawLots")
+	int64 EligibleTotal = 0;
+	UPROPERTY(BlueprintReadOnly, Category="DrawLots")
+	int32 SeedBefore = 0;
+	UPROPERTY(BlueprintReadOnly, Category="DrawLots")
+	bool bForced = false;
+	UPROPERTY(BlueprintReadOnly, Category="DrawLots")
+	FString Failure;
+};
+
 UCLASS()
 class DRAWLOTS_API UDrawLotsTableLibrary : public UBlueprintFunctionLibrary
 {
@@ -64,6 +110,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category="DrawLots|Table")
 	static int32 DrawTable(const FDrawLotsTable& Table, UPARAM(ref) FDrawLotsState& State,
 		UPARAM(ref) FRandomStream& Stream);
+
+	// WeightMultipliers are keyed by entry name; absent entries use 1.0.
+	// Nonfinite or nonpositive multipliers disable an entry for this attempt.
+	// ForceIndex is a development-only override and must still be eligible.
+	UFUNCTION(BlueprintCallable, Category="DrawLots|Table")
+	static int32 DrawTableDetailed(const FDrawLotsTable& Table, UPARAM(ref) FDrawLotsState& State,
+		UPARAM(ref) FRandomStream& Stream, const TMap<FName, float>& WeightMultipliers,
+		FDrawLotsTrace& Trace, int32 ForceIndex = -1);
+
+	UFUNCTION(BlueprintCallable, Category="DrawLots|Debug")
+	static void LogTrace(const FDrawLotsTrace& Trace);
 
 	// Independent batch selection. No repeated entry within the returned batch.
 	// Stops early if fewer positive candidates exist than requested.

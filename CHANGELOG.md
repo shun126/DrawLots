@@ -1,21 +1,24 @@
 # Change Log - DrawLots Plug-in
 
-## [Unreleased] 1.5.0
+## [Unreleased] 1.6.0
+* Add per-entry runtime weight modifiers, detailed traces, force debug draw and hierarchical assets.
+
+## 1.5.0
 * Add reusable table assets, optional soft payloads, and dedicated editor with stateful simulation.
 
-## [Previous development] 1.4.0
+## 1.4.0
 * Add stateful tables, weighted shuffle bags, unique batch draws and cooldown constraints.
 
-## [Previous development] 1.3.0
+## 1.3.0
 * Add seeded simulation, streak statistics, and goal-based weight search.
 
-## [Previous development] 1.2.0
+## 1.2.0
 * Add live Details panel probability preview and exclusion analysis.
 
-## [Previous development] 1.1.0
+## 1.1.0
 * Add seeded Random Stream draws and explicit history reset.
 
-## [Previous development] -1.0.1 (1)
+## 1.0.1 (development)
 ### Changes
 * Fix cumulative weight truncation, original index mapping, and biased random range.
 ### 変更点
